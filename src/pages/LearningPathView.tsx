@@ -1,8 +1,5 @@
-// ============================================================================
-// SkillOne - Learning Path View (Redesigned)
-// Purpose: Display personalized learning path with course details
-// Responsive: Mobile, Tablet, Laptop, Desktop
-// ============================================================================
+// SkillOne — Learning Path View
+// Professional SaaS LMS design. No emojis. SVG icons via lucide-react.
 
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -12,10 +9,24 @@ import {
   fetchCourseMaterials,
   trackCourseInteraction,
 } from "../services/learningPathService";
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  Circle,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  Layers,
+  MessageSquareQuote,
+  AlertCircle,
+  X,
+  Tag,
+} from "lucide-react";
 
-// ============================================================================
+// ─────────────────────────────────────────────
 // TYPE DEFINITIONS
-// ============================================================================
+// ─────────────────────────────────────────────
 
 interface Course {
   id: string;
@@ -43,17 +54,45 @@ interface Material {
   material_name: string | null;
 }
 
-// ============================================================================
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+
+function difficultyBadge(level: string): string {
+  switch (level) {
+    case "Beginner":     return "sk-badge sk-badge-green";
+    case "Intermediate": return "sk-badge sk-badge-amber";
+    case "Advanced":     return "sk-badge sk-badge-red";
+    default:             return "sk-badge sk-badge-gray";
+  }
+}
+
+// ─────────────────────────────────────────────
+// LOGO SVG (shared)
+// ─────────────────────────────────────────────
+
+function SkillOneLogo() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center flex-shrink-0">
+        <svg viewBox="0 0 24 24" fill="none" width={18} height={18}>
+          <path d="M12 2L2 7l10 5 10-5-10-5Z" fill="white" fillOpacity="0.9" />
+          <path d="M2 17l10 5 10-5" stroke="white" strokeWidth="2" strokeOpacity="0.7" strokeLinecap="round" />
+          <path d="M2 12l10 5 10-5" stroke="white" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </div>
+      <span className="sk-logo">Skill<span>One</span></span>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────
 // LEARNING PATH VIEW COMPONENT
-// ============================================================================
+// ─────────────────────────────────────────────
 
 export default function LearningPathView() {
   const { pathId } = useParams<{ pathId?: string }>();
   const navigate = useNavigate();
-
-  // ========================================================================
-  // STATE MANAGEMENT
-  // ========================================================================
 
   const [learnerId] = useState(() => localStorage.getItem("learner_id") || "");
   const [path, setPath] = useState<LearningPath | null>(null);
@@ -64,66 +103,35 @@ export default function LearningPathView() {
   const [loadingMaterials, setLoadingMaterials] = useState(false);
   const [completedCourses, setCompletedCourses] = useState<Set<string>>(new Set());
 
-  // ========================================================================
-  // DATA FETCHING
-  // ========================================================================
+  // ── Data fetching ──────────────────────────
 
   const loadPathData = async () => {
     try {
       setLoading(true);
-
-      // Fetch all paths
       const paths = await fetchLearningPaths(learnerId);
-
-      // Get specific path
       let targetPath: LearningPath | null = null;
-      if (pathId) {
-        targetPath = paths.find((p: LearningPath) => p.id === pathId) || null;
-      } else {
-        targetPath = paths[0] || null;
-      }
+      if (pathId) targetPath = paths.find((p: LearningPath) => p.id === pathId) || null;
+      else         targetPath = paths[0] || null;
 
-      if (!targetPath) {
-        navigate("/learner");
-        return;
-      }
-
+      if (!targetPath) { navigate("/learner"); return; }
       setPath(targetPath);
 
-      // Fetch courses
       const courseData = await fetchCoursesByIds(targetPath.course_sequence);
       const sortedCourses = targetPath.course_sequence.flatMap((id: string) => {
         const course = courseData.find((c: any) => c.id === id);
         if (!course) return [];
-        return [
-          {
-            id: course.id,
-            title: course.title,
-            description: course.description,
-            difficulty_level: course.difficulty_level,
-            education_level: course.education_level,
-            tags: course.tags || [],
-            prerequisite_course_ids: course.prerequisite_course_ids || [],
-          },
-        ];
+        return [{ id: course.id, title: course.title, description: course.description,
+          difficulty_level: course.difficulty_level, education_level: course.education_level,
+          tags: course.tags || [], prerequisite_course_ids: course.prerequisite_course_ids || [] }];
       });
-
       setCourses(sortedCourses);
-    } catch (err) {
-      console.error("Error loading path:", err);
-      navigate("/learner");
-    } finally {
-      setLoading(false);
-    }
+    } catch { navigate("/learner"); }
+    finally { setLoading(false); }
   };
 
-  useEffect(() => {
-    loadPathData();
-  }, [pathId, learnerId]);
+  useEffect(() => { loadPathData(); }, [pathId, learnerId]);
 
-  // ========================================================================
-  // EVENT HANDLERS
-  // ========================================================================
+  // ── Handlers ──────────────────────────────
 
   const handleOpenCourse = async (course: Course) => {
     setSelectedCourse(course);
@@ -132,35 +140,33 @@ export default function LearningPathView() {
       const mats = await fetchCourseMaterials(course.id);
       setMaterials(mats);
       await trackCourseInteraction(learnerId, course.id, "viewed");
-    } catch (err) {
-      console.error("Error loading materials:", err);
-    } finally {
-      setLoadingMaterials(false);
-    }
+    } catch { /* silently fail */ }
+    finally { setLoadingMaterials(false); }
   };
 
   const handleMarkComplete = (courseId: string) => {
-    const updated = new Set(completedCourses);
-    if (updated.has(courseId)) {
-      updated.delete(courseId);
-    } else {
-      updated.add(courseId);
-    }
-    setCompletedCourses(updated);
+    setCompletedCourses((prev) => {
+      const next = new Set(prev);
+      if (next.has(courseId)) next.delete(courseId);
+      else next.add(courseId);
+      return next;
+    });
   };
 
-  const progressPercentage = (completedCourses.size / courses.length) * 100;
+  const progressPct = courses.length
+    ? Math.round((completedCourses.size / courses.length) * 100)
+    : 0;
 
-  // ========================================================================
-  // RENDER - UI STRUCTURE
-  // ========================================================================
+  // ─────────────────────────────────────────────
+  // LOADING STATE
+  // ─────────────────────────────────────────────
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-300 font-semibold text-lg">Loading your learning path...</p>
+      <div className="sk-page flex items-center justify-center min-h-screen">
+        <div className="flex flex-col items-center gap-3">
+          <div className="sk-spinner w-10 h-10" />
+          <p className="text-sm text-muted-foreground">Loading your learning path…</p>
         </div>
       </div>
     );
@@ -168,15 +174,17 @@ export default function LearningPathView() {
 
   if (!path || courses.length === 0) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
-        <div className="text-center max-w-md">
-          <div className="text-6xl mb-4">❌</div>
-          <h2 className="text-3xl font-bold text-white mb-4">No Path Found</h2>
-          <p className="text-gray-300 mb-8">This learning path doesn't exist.</p>
-          <button
-            onClick={() => navigate("/learner")}
-            className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-8 py-3 rounded-lg font-bold hover:shadow-lg transition-all"
-          >
+      <div className="sk-page flex items-center justify-center min-h-screen p-4">
+        <div className="sk-empty max-w-sm w-full">
+          <div className="w-14 h-14 rounded-xl bg-red-50 flex items-center justify-center mb-4">
+            <AlertCircle className="w-7 h-7 text-red-500" strokeWidth={1.5} />
+          </div>
+          <h2 className="text-lg font-semibold text-foreground mb-2">Path Not Found</h2>
+          <p className="text-sm text-muted-foreground mb-5">
+            This learning path doesn't exist or has been removed.
+          </p>
+          <button onClick={() => navigate("/learner")} className="sk-btn sk-btn-primary">
+            <ArrowLeft className="w-4 h-4" strokeWidth={2} />
             Back to Dashboard
           </button>
         </div>
@@ -187,258 +195,301 @@ export default function LearningPathView() {
   const beginnerCount = courses.filter((c) => c.difficulty_level === "Beginner").length;
   const uniqueTags = [...new Set(courses.flatMap((c) => c.tags || []))];
 
+  // ─────────────────────────────────────────────
+  // RENDER
+  // ─────────────────────────────────────────────
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-      {/* Top Navigation */}
-      <nav className="sticky top-0 z-40 bg-slate-800/80 backdrop-blur-md border-b border-purple-500/20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <button
-            onClick={() => navigate("/learner")}
-            className="flex items-center gap-2 text-purple-300 hover:text-purple-200 font-semibold transition-colors"
-          >
-            <span>←</span>
-            <span className="hidden xs:inline">Back</span>
-          </button>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Your Learning Journey</h1>
-          <div className="w-10 h-10 rounded-lg bg-gradient-to-r from-purple-500 to-indigo-600 flex items-center justify-center text-white font-bold">
-            ✨
+    <div className="sk-page">
+
+      {/* ── Navigation ─────────────────────── */}
+      <nav className="sk-nav">
+        <div className="sk-container flex items-center justify-between h-full">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => navigate("/learner")}
+              className="sk-btn sk-btn-ghost sk-btn-sm flex items-center gap-1.5 text-muted-foreground"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2} />
+              <span className="hidden sm:inline">Dashboard</span>
+            </button>
+            <span className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span>/</span>
+              <span className="flex items-center gap-1 font-medium text-foreground">
+                <Layers className="w-3.5 h-3.5" strokeWidth={2} />
+                Learning Path
+              </span>
+            </span>
+          </div>
+
+          <SkillOneLogo />
+
+          {/* Progress pill */}
+          <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="w-28 h-1.5 bg-surface-raised rounded-full overflow-hidden">
+              <div
+                className="h-full bg-primary rounded-full transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <span className="text-xs font-medium text-foreground">{progressPct}%</span>
           </div>
         </div>
       </nav>
 
-      {/* Main Content */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header Section */}
-        <div className="mb-12">
-          <h2 className="text-4xl sm:text-5xl font-bold text-white mb-4">
-            Your Personalized <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent">Roadmap</span>
-          </h2>
-          <p className="text-gray-300 text-lg mb-6">
-            Follow this intelligent path to achieve your learning goals
-          </p>
+      {/* ── Main ────────────────────────────── */}
+      <main className="sk-main">
+        <div className="sk-container max-w-4xl">
 
-          {/* Progress Bar */}
-          <div className="bg-slate-800/50 border border-purple-500/30 rounded-xl p-6">
+          {/* Page header */}
+          <div className="mb-8">
+            <p className="sk-section-label mb-2">Your Personalized Roadmap</p>
+            <h1 className="text-3xl font-poppins font-semibold text-foreground mb-2 tracking-tight">
+              Learning Path
+            </h1>
+            <p className="text-[15px] text-muted-foreground">
+              Follow this AI-curated sequence to reach your learning goals systematically.
+            </p>
+          </div>
+
+          {/* ── Progress card ──────────────────── */}
+          <div className="sk-card p-5 mb-6">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-white font-bold">Your Progress</span>
-              <span className="text-purple-300 font-bold">{Math.round(progressPercentage)}%</span>
+              <span className="text-sm font-medium text-foreground">Overall Progress</span>
+              <span className="text-sm font-semibold text-primary">{progressPct}%</span>
             </div>
-            <div className="w-full bg-slate-700 rounded-full h-3 overflow-hidden">
+            <div className="sk-progress-track h-2 mb-3">
               <div
-                className="bg-gradient-to-r from-purple-500 to-indigo-600 h-full transition-all duration-300"
-                style={{ width: `${progressPercentage}%` }}
-              ></div>
+                className="sk-progress-fill h-full"
+                style={{ width: `${progressPct}%` }}
+              />
             </div>
-            <div className="flex items-center justify-between mt-3 text-sm text-gray-400">
-              <span>{completedCourses.size} of {courses.length} completed</span>
-              <span>{beginnerCount} Beginner • {uniqueTags.length} Topics</span>
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{completedCourses.size} of {courses.length} courses completed</span>
+              <span>{beginnerCount} beginner · {uniqueTags.length} topics</span>
             </div>
           </div>
-        </div>
 
-        {/* Reasoning Card */}
-        <div className="bg-gradient-to-r from-purple-900/40 to-indigo-900/40 border border-purple-500/30 rounded-xl p-6 mb-12">
-          <p className="text-gray-300 italic text-lg leading-relaxed">
-            <span className="text-purple-300 font-bold">Why this path?</span> {path.reasoning}
-          </p>
-        </div>
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-12">
-          <div className="bg-gradient-to-br from-purple-900/40 to-indigo-900/40 border border-purple-500/30 rounded-xl p-6 text-center">
-            <p className="text-gray-400 text-sm mb-2">Total Courses</p>
-            <p className="text-4xl font-bold text-purple-300">{courses.length}</p>
+          {/* ── Reasoning quote ────────────────── */}
+          <div className="sk-quote mb-8">
+            <div className="flex items-start gap-3">
+              <MessageSquareQuote className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" strokeWidth={1.5} />
+              <div>
+                <p className="text-xs font-semibold text-primary mb-1 uppercase tracking-wide">Why this path</p>
+                <p className="text-[14px] text-foreground leading-relaxed italic">{path.reasoning}</p>
+              </div>
+            </div>
           </div>
-          <div className="bg-gradient-to-br from-blue-900/40 to-cyan-900/40 border border-blue-500/30 rounded-xl p-6 text-center">
-            <p className="text-gray-400 text-sm mb-2">Beginner Friendly</p>
-            <p className="text-4xl font-bold text-blue-300">{beginnerCount}</p>
+
+          {/* ── Stats ─────────────────────────── */}
+          <div className="grid grid-cols-3 gap-3 mb-10">
+            <div className="sk-stat-card accent-indigo py-4">
+              <p className="text-xs text-muted-foreground mb-1">Courses</p>
+              <p className="text-2xl font-poppins font-bold text-foreground">{courses.length}</p>
+            </div>
+            <div className="sk-stat-card accent-emerald py-4">
+              <p className="text-xs text-muted-foreground mb-1">Beginner</p>
+              <p className="text-2xl font-poppins font-bold text-foreground">{beginnerCount}</p>
+            </div>
+            <div className="sk-stat-card accent-amber py-4">
+              <p className="text-xs text-muted-foreground mb-1">Topics</p>
+              <p className="text-2xl font-poppins font-bold text-foreground">{uniqueTags.length}</p>
+            </div>
           </div>
-          <div className="bg-gradient-to-br from-emerald-900/40 to-teal-900/40 border border-emerald-500/30 rounded-xl p-6 text-center">
-            <p className="text-gray-400 text-sm mb-2">Topics Covered</p>
-            <p className="text-4xl font-bold text-emerald-300">{uniqueTags.length}</p>
-          </div>
-        </div>
 
-        {/* Vertical Course Path */}
-        <section>
-          <h3 className="text-2xl font-bold text-white mb-8 flex items-center gap-3">
-            <div className="w-1 h-8 bg-gradient-to-b from-purple-500 to-indigo-600 rounded"></div>
-            Course Sequence
-          </h3>
+          {/* ── Course Sequence ────────────────── */}
+          <section>
+            <div className="flex items-center gap-2.5 mb-6">
+              <BookOpen className="w-4 h-4 text-primary" strokeWidth={2} />
+              <h2 className="text-base font-semibold text-foreground">Course Sequence</h2>
+              <span className="sk-badge sk-badge-gray">{courses.length} courses</span>
+            </div>
 
-          <div className="relative">
-            {/* Vertical Line */}
-            <div className="absolute left-4 sm:left-6 top-0 bottom-0 w-1 bg-gradient-to-b from-purple-500 via-indigo-500 to-purple-500 rounded-full"></div>
+            {/* Timeline */}
+            <div className="relative">
+              {/* Vertical line */}
+              <div className="absolute left-[17px] top-9 bottom-9 w-px bg-border" />
 
-            {/* Course Cards */}
-            <div className="space-y-6">
-              {courses.map((course, index) => (
-                <div key={course.id} className="relative pl-16 sm:pl-20">
-                  {/* Number Circle */}
-                  <div className="absolute -left-3 top-0 w-14 h-14 sm:w-16 sm:h-16 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-full flex items-center justify-center border-4 border-slate-900 shadow-lg">
-                    <span className="text-white font-bold text-2xl">{index + 1}</span>
-                  </div>
+              <div className="space-y-4">
+                {courses.map((course, index) => {
+                  const isCompleted = completedCourses.has(course.id);
+                  const relevance = path.relevance_scores[course.id];
 
-                  {/* Course Card */}
-                  <div
-                    onClick={() => handleOpenCourse(course)}
-                    className="group bg-gradient-to-br from-slate-800/80 to-slate-800/40 border border-purple-500/30 hover:border-purple-500/60 rounded-2xl p-6 cursor-pointer transition-all duration-300 hover:shadow-xl hover:shadow-purple-500/20 hover:-translate-y-1"
-                  >
-                    {/* Header */}
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="flex-1">
-                        <h4 className="text-xl font-bold text-white group-hover:text-purple-300 transition-colors mb-2">
-                          {course.title}
-                        </h4>
-                        <p className="text-gray-300 text-sm line-clamp-2">
-                          {course.description}
-                        </p>
+                  return (
+                    <div key={course.id} className="relative flex gap-4">
+                      {/* Step indicator */}
+                      <div className={`
+                        relative z-10 flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center
+                        text-xs font-bold border-2 border-background shadow-sm
+                        transition-all duration-200
+                        ${isCompleted
+                          ? "bg-[hsl(var(--success))] text-white"
+                          : "bg-primary text-white"
+                        }
+                      `}>
+                        {isCompleted
+                          ? <CheckCircle2 className="w-4 h-4" strokeWidth={2.5} />
+                          : index + 1
+                        }
                       </div>
 
-                      {/* Completion Button */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleMarkComplete(course.id);
-                        }}
-                        className={`ml-4 px-4 py-2 rounded-lg font-bold transition-all transform hover:scale-110 ${
-                          completedCourses.has(course.id)
-                            ? "bg-green-600 text-white"
-                            : "bg-gray-600 text-gray-200 hover:bg-gray-700"
-                        }`}
+                      {/* Course card */}
+                      <div
+                        id={`path-course-${course.id}`}
+                        onClick={() => handleOpenCourse(course)}
+                        className={`
+                          sk-card flex-1 p-5 cursor-pointer group
+                          ${isCompleted ? "opacity-75" : ""}
+                        `}
                       >
-                        {completedCourses.has(course.id) ? "Completed" : "Mark as Complete"}
-                      </button>
-                    </div>
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
+                          <div className="flex-1 min-w-0">
+                            <h3 className={`
+                              text-[15px] font-semibold leading-snug mb-1 transition-colors
+                              ${isCompleted ? "line-through text-muted-foreground" : "text-foreground group-hover:text-primary"}
+                            `}>
+                              {course.title}
+                            </h3>
+                            <p className="text-[13px] text-muted-foreground line-clamp-2 leading-relaxed">
+                              {course.description}
+                            </p>
+                          </div>
 
-                    {/* Meta Info */}
-                    <div className="flex flex-wrap gap-2 mb-4">
-                      <span className="bg-yellow-500/20 text-yellow-300 text-xs font-bold px-3 py-1 rounded-full border border-yellow-500/30">
-                        {course.difficulty_level}
-                      </span>
-                      <span className="bg-blue-500/20 text-blue-300 text-xs font-bold px-3 py-1 rounded-full border border-blue-500/30">
-                        {course.education_level}
-                      </span>
-                    </div>
+                          {/* Mark complete button */}
+                          <button
+                            id={`complete-${course.id}`}
+                            onClick={(e) => { e.stopPropagation(); handleMarkComplete(course.id); }}
+                            className={`
+                              sk-btn sk-btn-sm flex-shrink-0 gap-1.5 transition-all
+                              ${isCompleted
+                                ? "bg-[hsl(var(--success))] text-white hover:bg-[hsl(160_84%_34%)]"
+                                : "sk-btn-secondary"
+                              }
+                            `}
+                          >
+                            {isCompleted
+                              ? <><CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2} /> Completed</>
+                              : <><Circle className="w-3.5 h-3.5" strokeWidth={1.5} /> Mark Done</>
+                            }
+                          </button>
+                        </div>
 
-                    {/* Tags */}
-                    <div className="flex flex-wrap gap-2">
-                      {course.tags?.slice(0, 3).map((tag) => (
-                        <span
-                          key={tag}
-                          className="bg-purple-600/30 text-purple-200 text-xs px-2.5 py-1 rounded-lg border border-purple-500/30"
+                        {/* Badges */}
+                        <div className="flex flex-wrap gap-1.5 mb-3">
+                          <span className={difficultyBadge(course.difficulty_level)}>
+                            {course.difficulty_level}
+                          </span>
+                          <span className="sk-badge sk-badge-gray">{course.education_level}</span>
+                        </div>
+
+                        {/* Tags */}
+                        {course.tags && course.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mb-3">
+                            {course.tags.slice(0, 3).map((tag) => (
+                              <span key={tag} className="sk-tag">{tag}</span>
+                            ))}
+                            {course.tags.length > 3 && (
+                              <span className="sk-tag text-muted-foreground">+{course.tags.length - 3}</span>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Relevance bar */}
+                        {relevance && (
+                          <div className="pt-3 border-t border-border">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
+                              <span>Relevance match</span>
+                              <span className="font-medium text-foreground">{Math.round(relevance * 100)}%</span>
+                            </div>
+                            <div className="sk-progress-track h-1.5">
+                              <div
+                                className="sk-progress-fill h-full opacity-60"
+                                style={{ width: `${relevance * 100}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        <button
+                          onClick={() => handleOpenCourse(course)}
+                          className="mt-3 text-xs font-medium text-primary hover:underline flex items-center gap-1 transition-colors"
                         >
-                          #{tag}
-                        </span>
-                      ))}
-                      {course.tags && course.tags.length > 3 && (
-                        <span className="bg-purple-600/30 text-purple-200 text-xs px-2.5 py-1 rounded-lg border border-purple-500/30">
-                          +{course.tags.length - 3}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Relevance Score */}
-                    {path.relevance_scores[course.id] && (
-                      <div className="mt-4 pt-4 border-t border-purple-500/20">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-400">Relevance Match</span>
-                        </div>
-                        <div className="w-full bg-slate-700 rounded-full h-2 mt-2 overflow-hidden">
-                          <div
-                            className="bg-gradient-to-r from-purple-500 to-indigo-600 h-full"
-                            style={{
-                              width: `${path.relevance_scores[course.id] * 100}%`,
-                            }}
-                          ></div>
-                        </div>
+                          View details
+                          <ExternalLink className="w-3 h-3" strokeWidth={2} />
+                        </button>
                       </div>
-                    )}
-
-                    {/* View Details Button */}
-                    <button
-                      onClick={() => handleOpenCourse(course)}
-                      className="mt-4 w-full text-purple-300 hover:text-purple-200 font-semibold transition-colors flex items-center justify-center gap-2 group-hover:gap-3"
-                    >
-                      <span>View Details</span>
-                      <span>→</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
-      {/* Course Detail Modal */}
+      {/* ── Course Detail Modal ─────────────── */}
       {selectedCourse && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          className="sk-overlay"
           onClick={() => setSelectedCourse(null)}
         >
           <div
-            className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-purple-500/30 shadow-2xl"
+            className="sk-modal w-full max-w-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="sticky top-0 flex justify-between items-start p-6 border-b border-purple-500/20 bg-slate-800/95 backdrop-blur">
+            {/* Header */}
+            <div className="flex items-start justify-between p-6 border-b border-border sticky top-0 bg-card">
               <div>
-                <h2 className="text-2xl font-bold text-white">{selectedCourse.title}</h2>
-                <p className="text-gray-400 text-sm mt-1">Course Details</p>
+                <h2 className="text-lg font-semibold text-foreground leading-snug pr-6">
+                  {selectedCourse.title}
+                </h2>
+                <p className="text-sm text-muted-foreground mt-0.5">Course Details</p>
               </div>
               <button
                 onClick={() => setSelectedCourse(null)}
-                className="text-gray-400 hover:text-white transition-colors text-2xl w-8 h-8 flex items-center justify-center"
+                className="sk-btn sk-btn-ghost p-1.5 -mt-0.5 -mr-1 rounded-md flex-shrink-0"
+                aria-label="Close"
               >
-                ✕
+                <X className="w-4 h-4" strokeWidth={2} />
               </button>
             </div>
 
-            {/* Modal Content */}
-            <div className="p-6">
-              {/* Description */}
-              <div className="mb-6">
-                <h3 className="text-lg font-bold text-purple-300 mb-2">About</h3>
-                <p className="text-gray-300 leading-relaxed">{selectedCourse.description}</p>
+            {/* Body */}
+            <div className="p-6 space-y-5">
+              <div>
+                <p className="sk-section-label mb-2">About</p>
+                <p className="text-sm text-foreground leading-relaxed">{selectedCourse.description}</p>
               </div>
 
-              {/* Meta Grid */}
-              <div className="grid grid-cols-2 gap-4 mb-6">
-                <div className="bg-slate-700/50 rounded-lg p-4 border border-purple-500/20">
-                  <p className="text-gray-400 text-sm mb-1">Difficulty</p>
-                  <p className="text-white font-bold">{selectedCourse.difficulty_level}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-surface-raised rounded-md p-4 border border-border">
+                  <p className="text-xs text-muted-foreground mb-1">Difficulty</p>
+                  <p className="text-sm font-semibold text-foreground">{selectedCourse.difficulty_level}</p>
                 </div>
-                <div className="bg-slate-700/50 rounded-lg p-4 border border-purple-500/20">
-                  <p className="text-gray-400 text-sm mb-1">Education Level</p>
-                  <p className="text-white font-bold">{selectedCourse.education_level}</p>
+                <div className="bg-surface-raised rounded-md p-4 border border-border">
+                  <p className="text-xs text-muted-foreground mb-1">Education Level</p>
+                  <p className="text-sm font-semibold text-foreground">{selectedCourse.education_level}</p>
                 </div>
               </div>
 
-              {/* Tags */}
               {selectedCourse.tags && selectedCourse.tags.length > 0 && (
-                <div className="mb-6">
-                  <h3 className="text-lg font-bold text-purple-300 mb-3">Topics Covered</h3>
-                  <div className="flex flex-wrap gap-2">
+                <div>
+                  <p className="sk-section-label mb-2">Topics Covered</p>
+                  <div className="flex flex-wrap gap-1.5">
                     {selectedCourse.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="bg-purple-600/30 text-purple-200 px-4 py-2 rounded-lg border border-purple-500/30 font-semibold"
-                      >
-                        {tag}
-                      </span>
+                      <span key={tag} className="sk-tag">{tag}</span>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Materials Section */}
-              <div className="mb-6">
-                <h3 className="text-lg font-bold text-purple-300 mb-3">📁 Course Materials</h3>
+              {/* Materials */}
+              <div>
+                <p className="sk-section-label mb-3">Course Materials</p>
                 {loadingMaterials ? (
-                  <div className="text-center py-6">
-                    <div className="w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-                    <p className="text-gray-300">Loading materials...</p>
+                  <div className="flex flex-col items-center gap-2 py-6">
+                    <div className="sk-spinner w-6 h-6" />
+                    <p className="text-xs text-muted-foreground">Loading materials…</p>
                   </div>
                 ) : materials.length > 0 ? (
                   <div className="space-y-2">
@@ -448,24 +499,29 @@ export default function LearningPathView() {
                         href={material.material_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="block bg-slate-700/50 hover:bg-slate-700 border border-purple-500/20 hover:border-purple-500/50 rounded-lg p-4 transition-all"
+                        className="flex items-center gap-3 p-3 rounded-md border border-border hover:bg-surface-raised hover:border-primary/30 transition-all group"
                       >
-                        <p className="text-purple-300 font-semibold flex items-center gap-2">
-                          <span>📄</span>
+                        <div className="w-8 h-8 rounded bg-primary/10 flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-4 h-4 text-primary" strokeWidth={1.5} />
+                        </div>
+                        <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors flex-1 truncate">
                           {material.material_name || material.material_type}
-                        </p>
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" strokeWidth={1.5} />
                       </a>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-gray-400 italic">No materials available for this course</p>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground py-3 px-4 bg-surface-raised rounded-md">
+                    <FolderOpen className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
+                    No materials available for this course
+                  </div>
                 )}
               </div>
 
-              {/* Close Button */}
               <button
                 onClick={() => setSelectedCourse(null)}
-                className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold py-3 px-4 rounded-lg transition-all"
+                className="sk-btn sk-btn-secondary w-full"
               >
                 Close
               </button>
